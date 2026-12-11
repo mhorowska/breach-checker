@@ -1,3 +1,6 @@
 services:
+  frontend:
+    image: ${FRONTEND_IMAGE}
+
   backend:
     image: ${BACKEND_IMAGE}
