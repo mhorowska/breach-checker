@@ -37,9 +37,9 @@ jobs:
       - name: Logowanie do GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Budowanie obrazu produkcyjnego
-        run: docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" backend
+        run: docker build -t "$IMAGE:$GITHUB_SHA" backend
       - name: Publikacja
-        run: docker push --all-tags "$IMAGE"
+        run: docker push "$IMAGE:$GITHUB_SHA"
 
   build-frontend:
     needs: build-and-push
@@ -54,9 +54,9 @@ jobs:
       - name: Logowanie do GHCR
         run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - name: Budowanie obrazu produkcyjnego
-        run: docker build -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" frontend
+        run: docker build -t "$IMAGE:$GITHUB_SHA" frontend
       - name: Publikacja
-        run: docker push --all-tags "$IMAGE"
+        run: docker push "$IMAGE:$GITHUB_SHA"
 
   verify:
     needs: build-frontend
@@ -83,7 +83,7 @@ jobs:
         run: docker compose up -d --wait
       - name: Test dymny
         run: |
-          curl --fail -sS http://localhost:8080/ | grep '<h1>Breach Checker</h1>'
+          curl --fail -sS http://localhost:8080/ | grep '<h1>Breach Checker WRONG</h1>'
           curl --fail -sS http://localhost:8080/api/health
           curl --fail -sS -X POST -H "Content-Type: application/json" \
             -d '{"hash":"7c4a8d09ca3762af61e59520943dc26494f8941b"}' \
@@ -91,3 +91,23 @@ jobs:
       - name: Logi przy błędzie
         if: failure()
         run: docker compose logs
+
+  promote:
+    needs: verify
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Logowanie do GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+      - name: Nadanie tagu latest dla backendu
+        run: |
+          docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-backend:$GITHUB_SHA
+          docker tag ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-backend:$GITHUB_SHA ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-backend:latest
+          docker push ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-backend:latest
+      - name: Nadanie tagu latest dla frontendu
+        run: |
+          docker pull ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-frontend:$GITHUB_SHA
+          docker tag ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-frontend:$GITHUB_SHA ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-frontend:latest
+          docker push ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/breach-checker-frontend:latest
