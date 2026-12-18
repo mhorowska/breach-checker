@@ -4,3 +4,6 @@ services:
 
   backend:
     image: ${BACKEND_IMAGE}
+
+  log:
+    image: ${LOG_IMAGE}
